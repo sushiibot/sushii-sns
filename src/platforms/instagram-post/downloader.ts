@@ -1,5 +1,6 @@
 import { sleep } from "bun";
 import { ApiUsageEndpoint, recordApiUsage } from "../../apiUsage";
+import { fetchRapidApi } from "../../utils/rapidApi";
 import {
   AttachmentBuilder,
   MessageFlags,
@@ -243,7 +244,7 @@ export class InstagramPostDownloader extends SnsDownloader<InstagramMetadata> {
 
     progressCallback?.("Fetching post...");
 
-    const response = await tracedFetch(req);
+    const response = await fetchRapidApi(req);
     recordApiUsage(ApiUsageEndpoint.RAPIDAPI_IG_BEST_EXPERIENCE_POST);
     if (!response.ok) {
       const body = await response.text().catch(() => "");
@@ -354,7 +355,7 @@ export class InstagramPostDownloader extends SnsDownloader<InstagramMetadata> {
 
     progressCallback?.("Fetching post...");
 
-    const response = await tracedFetch(req);
+    const response = await fetchRapidApi(req);
     recordApiUsage(ApiUsageEndpoint.RAPIDAPI_IG_LOOTER_POST);
     if (!response.ok) {
       const body = await response.text().catch(() => "");

@@ -8,9 +8,10 @@ import {
 import logger from "../../logger";
 import { requireSecret } from "../../secrets";
 import { chunkArray, formatDiscordTitle, itemsToMessageContents, KST_TIMEZONE, MAX_ATTACHMENTS_PER_MESSAGE } from "../../utils/discord";
-import { getFileExtFromURL, parseJsonPreservingBigIntKeys, tracedFetch } from "../../utils/http";
+import { getFileExtFromURL, parseJsonPreservingBigIntKeys } from "../../utils/http";
 import { convertHeicToJpeg } from "../../utils/heic";
 import { ApiUsageEndpoint, recordApiUsage } from "../../apiUsage";
+import { fetchRapidApi } from "../../utils/rapidApi";
 import { tryWithFallbacks } from "../../utils/fallback";
 import { StoryUnavailableError } from "./errors";
 import { buildLinksFormatMessages } from "../../utils/template";
@@ -91,20 +92,42 @@ export class InstagramStoryDownloader extends SnsDownloader<InstagramMetadata> {
     );
   }
 
-  private async listStoryItems(username: string): Promise<StoryItem[]> {
+  private async listStoryItems(username: string, storyId?: string): Promise<StoryItem[]> {
     const apiKey = requireSecret("RAPID_API_KEY");
-    return tryWithFallbacks([
-      {
-        name: "RapidAPI instagram-best-experience /stories",
-        fn: async () =>
-          this.fetchStoriesForUserId(await resolveInstagramUserId(username, apiKey)),
-      },
-      {
-        name: "RapidAPI instagram-scraper-api2 /stories",
-        fn: async () =>
-          z.array(StoryItemSchema).parse(await fetchStoriesViaScraperApi2(username, apiKey)),
-      },
-    ]);
+    const select = (items: StoryItem[]) => {
+      const matches = storyId ? items.filter((item) => getStoryItemPk(item) === storyId) : items;
+      if (!matches.length) {
+        throw new StoryUnavailableError(storyId
+          ? "No story found at that link. Instagram stories expire after about 24 hours."
+          : "No active stories found for that profile.");
+      }
+      return matches;
+    };
+
+    try {
+      return await tryWithFallbacks([
+        {
+          name: "RapidAPI instagram-best-experience /stories",
+          fn: async () => {
+            const userId = await resolveInstagramUserId(username, apiKey);
+            return select(await this.fetchStoriesForUserId(userId));
+          },
+        },
+        {
+          name: "RapidAPI instagram-scraper-api2 /stories",
+          fn: async () => {
+            const items = await fetchStoriesViaScraperApi2(username, apiKey);
+            return select(z.array(StoryItemSchema).parse(items));
+          },
+        },
+      ]);
+    } catch (err) {
+      if (err instanceof AggregateError && err.errors.every(e => e instanceof StoryUnavailableError)) {
+        throw err.errors[0];
+      }
+      log.error({ err, username }, "All story providers failed");
+      throw new StoryUnavailableError("Could not fetch Instagram stories. Please try again later.");
+    }
   }
 
   private async fetchStoriesForUserId(userId: string): Promise<StoryItem[]> {
@@ -119,7 +142,7 @@ export class InstagramStoryDownloader extends SnsDownloader<InstagramMetadata> {
       },
     );
 
-    const response = await tracedFetch(req);
+    const response = await fetchRapidApi(req);
     recordApiUsage(ApiUsageEndpoint.RAPIDAPI_IG_BEST_EXPERIENCE_STORIES);
 
     if (!response.ok) {
@@ -142,22 +165,7 @@ export class InstagramStoryDownloader extends SnsDownloader<InstagramMetadata> {
     const username = snsLink.metadata.username!;
     const storyId = snsLink.metadata.shortcode!;
 
-    let allItems: StoryItem[];
-    try {
-      allItems = await this.listStoryItems(username);
-    } catch (err) {
-      log.error({ err, username }, "All story providers failed");
-      throw new StoryUnavailableError(
-        "This Instagram story is no longer available. Stories expire after about 24 hours, or the link may be invalid.",
-      );
-    }
-    const items = allItems.filter((item) => getStoryItemPk(item) === storyId);
-
-    if (items.length === 0) {
-      throw new StoryUnavailableError(
-        "No story found at that link. Instagram stories expire after about 24 hours.",
-      );
-    }
+    const items = await this.listStoryItems(username, storyId);
 
     progressCallback?.(`Downloading ${items.length} story`);
 
@@ -234,21 +242,7 @@ export class InstagramStoryDownloader extends SnsDownloader<InstagramMetadata> {
   ): Promise<PostData<InstagramMetadata>[]> {
     const username = snsLink.metadata.username!;
 
-    let items: StoryItem[];
-    try {
-      items = await this.listStoryItems(username);
-    } catch (err) {
-      log.error({ err, username }, "All story providers failed");
-      throw new StoryUnavailableError(
-        "Could not fetch stories for that profile. The account may be private or have no active stories.",
-      );
-    }
-
-    if (items.length === 0) {
-      throw new StoryUnavailableError(
-        "No active stories found for that profile.",
-      );
-    }
+    const items = await this.listStoryItems(username);
 
     progressCallback?.(`Downloading ${items.length} stories`);
 

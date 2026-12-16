@@ -2,6 +2,7 @@
  * TikTok feed: fetch JSON + hydrate aweme/video rows (no DB / seen state).
  */
 import { ApiUsageEndpoint, recordApiUsage } from "../../../apiUsage";
+import { fetchRapidApi } from "../../../utils/rapidApi";
 import { requireSecret } from "../../../secrets";
 import logger from "../../../logger";
 import type { AnySnsMetadata, PostData } from "../../../platforms/base";
@@ -28,7 +29,7 @@ async function fetchTiktokBestExperienceJson(handle: string): Promise<any> {
     },
   );
 
-  const res = await fetch(req);
+  const res = await fetchRapidApi(req);
   recordApiUsage(ApiUsageEndpoint.RAPIDAPI_TIKTOK_BEST_USER_FEED);
   if (!res.ok) {
     throw new Error(`Failed to fetch tiktok feed (${res.status})`);
@@ -54,7 +55,7 @@ async function fetchTiktokApi6Json(handle: string): Promise<any> {
     },
   );
 
-  const res = await fetch(req);
+  const res = await fetchRapidApi(req);
   recordApiUsage(ApiUsageEndpoint.RAPIDAPI_TIKTOK_API6_USER_VIDEOS);
   if (!res.ok) {
     throw new Error(`Failed to fetch tiktok feed (${res.status})`);

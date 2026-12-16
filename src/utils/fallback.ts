@@ -26,7 +26,7 @@ export async function tryWithFallbacks<T>(
       const error = err instanceof Error ? err : new Error(String(err));
       log.warn(
         { provider: provider.name, err: error.message },
-        "Provider failed, trying next",
+        errors.length + 1 < providers.length ? "Provider failed, trying next" : "Final provider failed",
       );
       errors.push(error);
     }

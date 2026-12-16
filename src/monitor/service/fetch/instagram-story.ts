@@ -2,6 +2,7 @@
  * Instagram stories: list API + hydrate (no DB / seen state).
  */
 import { ApiUsageEndpoint, recordApiUsage } from "../../../apiUsage";
+import { fetchRapidApi } from "../../../utils/rapidApi";
 import { requireSecret } from "../../../secrets";
 import type { AnySnsMetadata, PostData } from "../../../platforms/base";
 import logger from "../../../logger";
@@ -67,7 +68,7 @@ async function listInstagramStoryItemsViaBestExperience(
     },
   );
 
-  const res = await fetch(req);
+  const res = await fetchRapidApi(req);
   recordApiUsage(ApiUsageEndpoint.RAPIDAPI_IG_BEST_EXPERIENCE_STORIES);
   if (!res.ok) {
     throw new Error(`Failed to fetch instagram stories (${res.status})`);

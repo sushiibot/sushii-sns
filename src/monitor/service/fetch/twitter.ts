@@ -2,6 +2,7 @@
  * Twitter/X timeline: fetch JSON + hydrate tweet rows (no DB / seen state).
  */
 import { ApiUsageEndpoint, recordApiUsage } from "../../../apiUsage";
+import { fetchRapidApi } from "../../../utils/rapidApi";
 import { requireSecret } from "../../../secrets";
 import type { AnySnsMetadata, PostData } from "../../../platforms/base";
 import { isDevMode, loadMockJson } from "../../runtime";
@@ -39,7 +40,7 @@ async function fetchTwitterTimelineJson(handle: string): Promise<any> {
     },
   );
 
-  const res = await fetch(req);
+  const res = await fetchRapidApi(req);
   recordApiUsage(ApiUsageEndpoint.RAPIDAPI_TWITTER45_TIMELINE);
   if (!res.ok) {
     throw new Error(`Failed to fetch twitter feed (${res.status})`);

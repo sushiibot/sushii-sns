@@ -1,6 +1,7 @@
 import logger from "../logger";
 import { ApiUsageEndpoint, recordApiUsage, type ApiUsageEndpointKey } from "../apiUsage";
-import { parseJsonPreservingBigIntKeys, tracedFetch } from "./http";
+import { fetchRapidApi } from "./rapidApi";
+import { parseJsonPreservingBigIntKeys } from "./http";
 
 const log = logger.child({ module: "instagramScraperApi2" });
 
@@ -64,7 +65,7 @@ async function scraperApi2Get(
   apiKey: string,
 ): Promise<any> {
   const url = `https://${HOST}/v1/${path}?${new URLSearchParams(params)}`;
-  const res = await tracedFetch(
+  const res = await fetchRapidApi(
     new Request(url, {
       method: "GET",
       headers: { "x-rapidapi-host": HOST, "x-rapidapi-key": apiKey },

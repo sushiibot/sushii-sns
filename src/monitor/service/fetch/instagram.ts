@@ -2,6 +2,7 @@
  * Instagram profile feed: RapidAPI list + hydrate to PostData (no DB / seen state).
  */
 import { ApiUsageEndpoint, recordApiUsage } from "../../../apiUsage";
+import { fetchRapidApi } from "../../../utils/rapidApi";
 import { requireSecret } from "../../../secrets";
 import logger from "../../../logger";
 import type { AnySnsMetadata, InstagramMetadata, PostData } from "../../../platforms/base";
@@ -172,7 +173,7 @@ async function listIgProfilePostsViaBestExperience(
     },
   );
 
-  const res = await fetch(req);
+  const res = await fetchRapidApi(req);
   recordApiUsage(ApiUsageEndpoint.RAPIDAPI_IG_BEST_EXPERIENCE_FEED);
   if (!res.ok) {
     const errorBody = await extractErrorBody(res);

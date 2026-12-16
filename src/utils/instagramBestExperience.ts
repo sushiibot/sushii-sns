@@ -1,5 +1,6 @@
 import logger from "../logger";
 import { ApiUsageEndpoint, recordApiUsage } from "../apiUsage";
+import { fetchRapidApi } from "./rapidApi";
 import { parseJsonPreservingBigIntKeys } from "./http";
 
 const log = logger.child({ module: "instagramBestExperience" });
@@ -28,7 +29,7 @@ export async function resolveInstagramUserId(
     { method: "GET", headers: headers(apiKey) },
   );
 
-  const res = await fetch(req);
+  const res = await fetchRapidApi(req);
   recordApiUsage(ApiUsageEndpoint.RAPIDAPI_IG_BEST_EXPERIENCE_PROFILE);
 
   if (!res.ok) {
